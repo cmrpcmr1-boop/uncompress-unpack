@@ -22,8 +22,14 @@ die(){ echo -e "\033[1;31m[!] $*\033[0m"; exit 1; }
 say "0. 硬件检查"
 if [ -w /dev/kvm ]; then
   ACCEL=on; echo "  KVM 可用 → 硬件加速"
+elif [ -e /dev/kvm ]; then
+  chmod 666 /dev/kvm 2>/dev/null || true
+  if [ -w /dev/kvm ]; then ACCEL=on; echo "  KVM 已 chmod → 硬件加速"
+  else die "有 /dev/kvm 但无写权限且 chmod 失败，换机器。"; fi
 else
-  ACCEL=off; echo "  无 KVM → TCG 全仿真，慢 10 倍但能跑"
+  die "这台机器没有 /dev/kvm。2 核 TCG 跑 x86_64 Android 需要数小时且必然超时，不跑。
+  正确做法：运行时 → 断开连接并删除运行时 → 连接 → 再跑本脚本。"
+  ACCEL=off
 fi
 nproc; free -g | head -2
 
