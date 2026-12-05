@@ -35,7 +35,7 @@ if [ ! -x /opt/jdk8/bin/java ]; then
 fi
 export JAVA_HOME=/opt/jdk8
 export PATH=$JAVA_HOME/bin:$PATH
-java -version 2>&1 | head -2 || echo "WARN: jdk8 未就绪"y
+java -version 2>&1 | head -2 || echo "WARN: jdk8 未就绪"
 
 echo "=== 2. 老 emulator 30.0.26 (支持 ARM 镜像 + TCG) ==="
 cd "$WORK"
