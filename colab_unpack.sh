@@ -35,7 +35,7 @@ nproc; free -g | head -2
 
 say "1. 安装依赖"
 apt-get -qq update
-apt-get -qq install -y openjdk-11-jdk-headless unzip wget xz-utils zip libx11-6 libpulse0 libgl1 libnss3 >/dev/null 2>&1
+apt-get -qq install -y openjdk-11-jdk-headless unzip wget xz-utils zip libx11-6 libpulse0 libgl1 libnss3 python3-pip >/dev/null 2>&1
 
 say "2. 安装 Android SDK"
 mkdir -p "$SDK/cmdline-tools"
@@ -98,7 +98,7 @@ adb install -r -g "$APK" 2>&1 | tail -3
 adb shell "pm list packages | grep cjtec"
 
 say "8. frida-dexdump 脱壳"
-pip install -q "frida==$FRIDA_VER" frida-tools frida-dexdump 2>&1 | tail -2
+pip3 install -q "frida==$FRIDA_VER" frida-tools frida-dexdump 2>&1 | tail -2
 mkdir -p $DUMP
 # -f 启动并 attach，-d 深度 dump，-o 输出目录
 timeout 900 frida-dexdump -U -f com.cjtec.uncompress -d -o $DUMP 2>&1 | tail -30 || echo "  dexdump 返回非 0，继续检查产物"
