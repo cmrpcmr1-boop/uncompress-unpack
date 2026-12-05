@@ -55,17 +55,35 @@ mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
 [ -d "$ANDROID_SDK_ROOT/cmdline-tools/latest" ] || mv cmdline-tools "$ANDROID_SDK_ROOT/cmdline-tools/latest"
 export PATH="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$ANDROID_SDK_ROOT/platform-tools:$PATH"
 
-echo "=== 3. 系统镜像 (armeabi-v7a, Android 7.1) ==="
+echo "=== 3. 系统镜像 (arm64-v8a, Android 9) ==="
 yes | sdkmanager --licenses > /dev/null 2>&1 || true
-sdkmanager "platform-tools" "system-images;android-25;google_apis;armeabi-v7a" 2>&1 | tail -3
+sdkmanager "platform-tools" "system-images;android-28;google_apis;arm64-v8a" 2>&1 | tail -3
 
 echo "=== 4. AVD ==="
-echo no | avdmanager create avd -n jg -k "system-images;android-25;google_apis;armeabi-v7a" -d pixel_5 --force > /dev/null
-grep -E "image.sysdir|abi.type|hw.cpu" "$HOME/.android/avd/jg.avd/config.ini"
+# avdmanager 是 SDK 组件，需要 Java 11+；emulator 30 反过来只认 Java 8
+export JAVA_HOME=/usr/lib/jvm/java-11-openjdk-amd64
+export PATH=$JAVA_HOME/bin:$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$ANDROID_SDK_ROOT/platform-tools:$PATH
+java -version 2>&1 | head -1
+AVDHOME="$HOME/.android/avd"
+mkdir -p "$AVDHOME"
+rm -rf "$AVDHOME/jg.avd" "$AVDHOME/jg.ini"
+echo no | avdmanager create avd -n jg -k "system-images;android-28;google_apis;arm64-v8a" --force
+if [ ! -f "$AVDHOME/jg.ini" ]; then
+  echo "AVD 创建失败，重试（老 avdmanager 语法）"
+  echo no | avdmanager create avd -n jg -k "system-images;android-28;google_apis;arm64-v8a" --force
+fi
+ls -l "$AVDHOME" | head
+[ -f "$AVDHOME/jg.ini" ] || { echo "FAIL: jg.ini 不存在，AVD 没建成"; exit 1; }
+grep -E "image.sysdir|abi.type|hw.cpu" "$AVDHOME/jg.avd/config.ini"
 
 echo "=== 5. 启动 (TCG, 这是慢的部分) ==="
+# emulator 30.0.26 必须要 Java 8
+export JAVA_HOME=/opt/jdk8
+export PATH=$JAVA_HOME/bin:$PATH
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+java -version 2>&1 | head -1
 cd "$WORK"
-nohup ./emulator/emulator -avd jg -no-window -no-audio -no-boot-anim -no-snapshot \
+nohup ./emulator/emulator -avd jg  -no-window -no-audio -no-boot-anim -no-snapshot \
   -accel off -gpu swiftshader_indirect -memory 2048 -cores 2 \
   -wipe-data > "$WORK/emu.log" 2>&1 &
 EMUPID=$!
@@ -92,9 +110,9 @@ cd "$WORK"
 ADB="$ANDROID_SDK_ROOT/platform-tools/adb"
 $ADB root 2>/dev/null || true
 sleep 3
-[ -f fs.xz ] || curl -sL -o fs.xz https://github.com/frida/frida/releases/download/16.5.9/frida-server-16.5.9-android-arm.xz
-xz -dkf fs.xz
-$ADB push fs /data/local/tmp/frida-server
+[ -f fs64.xz ] || curl -sL -o fs64.xz https://github.com/frida/frida/releases/download/16.5.9/frida-server-16.5.9-android-arm64.xz
+xz -dkf fs64.xz
+$ADB push fs64 /data/local/tmp/frida-server
 $ADB shell chmod 755 /data/local/tmp/frida-server
 $ADB shell "nohup /data/local/tmp/frida-server >/dev/null 2>&1 &"
 sleep 5
