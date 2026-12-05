@@ -9,7 +9,7 @@
 set -uo pipefail
 
 APK="${1:-/content/target.apk}"
-WORK=/content
+WORK="${WORK:-/content}"
 SDK=$WORK/android-sdk
 DUMP=$WORK/dump
 FRIDA_VER=16.5.9
