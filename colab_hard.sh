@@ -1,7 +1,7 @@
 #!/bin/bash
 # 无 KVM 硬跑：emulator 30.0.26 + armeabi-v7a Android 7.1 + TCG 全仿真
 # 用法: bash colab_hard.sh [apk]   默认 /content/target.apk
-set -e
+
 APK="${1:-/content/target.apk}"
 DEST="${DEST:-/content}"
 WORK=/content/work
@@ -15,11 +15,27 @@ nproc; free -g | head -2
 
 echo "=== 1. 依赖 (Java8 + 32位运行库) ==="
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq
-apt-get install -y -qq openjdk-8-jdk-headless wget unzip zip xz-utils \
-  lib32stdc++6 lib32z1 libncurses5 libx11-6 libpulse0 libgl1 libnss3 python3-pip > /dev/null
-export JAVA_HOME=/usr/lib/jvm/java-8-openjdk-amd64
+apt-get update -qq || true
+# Ubuntu 22.04+ 没有 libncurses5/libtinfo5：从 focal 仓库补装，失败也不中断
+apt-get install -y -qq wget unzip zip xz-utils lib32stdc++6 lib32z1 \
+  libx11-6 libpulse0 libgl1 libnss3 python3-pip openjdk-8-jdk-headless > /dev/null || \
+  apt-get install -y -qq wget unzip zip xz-utils lib32stdc++6 lib32z1 \
+  libx11-6 libpulse0 libgl1 libnss3 python3-pip > /dev/null || true
+# libtinfo5 (emulator 30 需要老 ncurses)
+if ! ldconfig -p | grep -q libtinfo.so.5; then
+  curl -sL -o /tmp/t5.deb http://archive.ubuntu.com/ubuntu/pool/universe/n/ncurses/libtinfo5_6.2-0ubuntu2.1_amd64.deb \
+    && dpkg -i /tmp/t5.deb > /dev/null 2>&1 || true
+fi
+# Java 8：Ubuntu 22.04+ 仓库没有 openjdk-8，用 Temurin 8 的 tar.gz
+if [ ! -x /opt/jdk8/bin/java ]; then
+  echo "下载 Temurin JDK 8"
+  curl -sL -o /tmp/jdk8.tar.gz "https://github.com/adoptium/temurin8-binaries/releases/download/jdk8u422-b05/OpenJDK8U-jdk_x64_linux_hotspot_8u422b05.tar.gz"
+  mkdir -p /opt/jdk8
+  tar xzf /tmp/jdk8.tar.gz -C /opt/jdk8 --strip-components=1 || true
+fi
+export JAVA_HOME=/opt/jdk8
 export PATH=$JAVA_HOME/bin:$PATH
+java -version 2>&1 | head -2 || echo "WARN: jdk8 未就绪"y
 
 echo "=== 2. 老 emulator 30.0.26 (支持 ARM 镜像 + TCG) ==="
 cd "$WORK"
